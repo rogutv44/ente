@@ -1,0 +1,65 @@
+name: Build unsigned IPA (Ente Photos)
+
+# Builds an UNSIGNED .ipa of the Ente Photos Flutter app — no Apple account or
+# secrets needed. Reuses Ente's own Flutter/Rust/pod setup and just disables
+# code signing. Sign the artifact yourself (Sideloadly/AltStore) after download.
+
+on:
+  push:
+    branches: [ telegram-gallery ]
+    paths:
+      - 'mobile/**'
+      - 'rust/**'
+      - '.github/workflows/build-unsigned-ipa.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: mobile/apps/photos
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Flutter
+        uses: ./.github/actions/setup-flutter
+
+      - run: flutter pub get --enforce-lockfile
+
+      - name: Set up Rive iOS binaries
+        run: dart run rive_native:setup --clean --platform ios
+
+      - name: Generate Rust bindings
+        run: cargo codegen frb
+        working-directory: rust
+
+      - name: Install iOS pods
+        run: pod install --deployment
+        working-directory: mobile/apps/photos/ios
+
+      - name: Build (unsigned)
+        run: flutter build ios --release --no-codesign
+
+      - name: Package unsigned .ipa
+        run: |
+          APP=build/ios/iphoneos/Runner.app
+          if [ ! -d "$APP" ]; then echo "No Runner.app produced"; exit 1; fi
+          rm -rf Payload && mkdir Payload
+          cp -R "$APP" Payload/
+          zip -qry ente-photos-unsigned.ipa Payload
+          ls -lh ente-photos-unsigned.ipa
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ente-photos-unsigned-ipa
+          path: mobile/apps/photos/ente-photos-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 30
