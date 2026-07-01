@@ -289,11 +289,20 @@ class _ThumbnailWidgetState extends State<ThumbnailWidget> {
       );
     }
 
-    return Stack(
+    final thumbStack = Stack(
       clipBehavior: Clip.none,
       fit: StackFit.expand,
       children: viewChildren,
     );
+
+    // Telegram round video notes (scraper names them "<id>_round.<ext>") are
+    // shown as a circle, the way Telegram displays them.
+    final isRoundNote = widget.file.fileType == FileType.video &&
+        widget.file.displayName.toLowerCase().contains('_round');
+    if (isRoundNote && !widget.rawThumbnail) {
+      return ClipOval(child: thumbStack);
+    }
+    return thumbStack;
   }
 
   void _loadLocalImage(BuildContext context) {
