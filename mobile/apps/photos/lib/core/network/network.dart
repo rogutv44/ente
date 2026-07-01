@@ -36,7 +36,10 @@ class NetworkClient {
     _enteDio = Dio(_newBaseOptions(ua, packageInfo, baseUrl: endpoint));
 
     _dio.httpClientAdapter = _newAdaptiveHttpClientAdapter(_connectTimeout);
-    _downloadDio.httpClientAdapter = NativeAdapter();
+    // Use the standard Dart adapter for downloads too (instead of NativeAdapter /
+    // native URLSession), so media downloads work under LiveContainer, which
+    // does not support the native HTTP stack. Metadata already uses this adapter.
+    _downloadDio.httpClientAdapter = _newAdaptiveHttpClientAdapter(_connectTimeout);
     _enteDio.httpClientAdapter = _newAdaptiveHttpClientAdapter(_connectTimeout);
 
     _setupInterceptors(endpoint);
